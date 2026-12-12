@@ -1,0 +1,35 @@
+{
+    "questions": [
+        {
+            "question_id": 1,
+            "topic": "binary",
+            "sub_topic": "denary to binary",
+            "text": "what is 5 in binary",
+            "answer": "101",
+            "other_ans": [
+                "111",
+                "110",
+                "010",
+                "001",
+                "100"
+            ]
+        },
+        {
+            "question_id": 2,
+            "topic": "binary",
+            "sub_topic": "binary to denary",
+            "text": "what is 101 in denary",
+            "answer": "5",
+            "other_ans": [
+                "3",
+                "7",
+                "10",
+                "4",
+                "6",
+                "9"
+            ]
+        }
+
+    ]
+    
+}

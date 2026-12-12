@@ -1,0 +1,450 @@
+import pygame
+from sys import exit
+import math
+from random import randint, shuffle
+import json
+
+class Player(pygame.sprite.Sprite):
+    def __init__(self):
+        super().__init__()
+
+        player_idle_1 = pygame.image.load('graphics/player/player_stand.png').convert_alpha()
+        self.player_idle = [player_idle_1]
+
+        self.player_index = 0
+
+        self.original_image = self.player_idle[self.player_index]
+        self.image = self.original_image
+        self.pos = pygame.math.Vector2(width // 2,height // 2)
+        self.rect = self.image.get_rect (center = self.pos)
+
+        self.movement_speed = 3
+        self.time = 0
+        self.dash_dist = 50
+        self.dashing = False
+        self.mid_dash = self.dash_dist
+        self.dash_cooldown = 0
+
+
+
+        self.start_gold = 100
+        self.gold = self.start_gold
+
+        self.health_total = 100
+        self.health = self.health_total
+
+        original_player_attack_1 = pygame.image.load('graphics/player/attack/attack_1.png').convert_alpha()
+        player_attack_1 = pygame.transform.scale(original_player_attack_1, (100,100))
+        self.attack_index = 0
+        self.player_attack = [player_attack_1]
+        
+        self.original_attack_img = self.player_attack [self.attack_index]
+        self.attack_img = self.original_attack_img
+        self.player_attack_rect = self.original_attack_img.get_rect (midleft = self.rect.midright)
+        self.attack = False
+        self.attack_cooldown = 0
+        self.attack_speed = 0
+        self.mid_attack = False
+        self.original_attack_range = pygame.Vector2(self.rect.midright) - pygame.Vector2(self.rect.center)
+        self.attack_x = 0 
+        self.attack_y = 0
+        self.attack_dist = 0 
+
+        self.original_player_combat_surf = pygame.image.load('graphics/player/player_stand.png').convert_alpha()
+        self.player_combat_surf = pygame.transform.rotozoom(self.original_player_combat_surf, 0, 3)
+        self.player_combat_rect = self.player_combat_surf.get_rect(center = (360,360))
+
+
+    def player_rotation(self): 
+        self.mouse_coords = pygame.mouse.get_pos()
+
+        self.x_change_mouse_player = self.mouse_coords[0] - self.rect.centerx
+        self.y_change_mouse_player = self.mouse_coords[1] - self.rect.centery
+
+        self.angle = math.degrees(math.atan2(self.y_change_mouse_player, self.x_change_mouse_player))
+            
+        self.image = pygame.transform.rotate(self.original_image, - self.angle)
+        self.rect = self.image.get_rect(center = self.rect.center)
+
+
+    def user_input (self):
+
+        self.velocity_x = 0
+        self.velocity_y = 0
+
+        keys = pygame.key.get_pressed()
+        if keys[pygame.K_q]:
+            if self.dash_cooldown <= 0 :
+                self.dashing = True
+        
+        if keys[pygame.K_w]:
+            self.velocity_y -= self.movement_speed
+        if keys[pygame.K_s]:
+            self.velocity_y += self.movement_speed
+        if keys[pygame.K_a]:
+            self.velocity_x -= self.movement_speed
+        if keys[pygame.K_d]:
+            self.velocity_x += self.movement_speed
+        if pygame.mouse.get_pressed() == (1, 0, 0) or keys[pygame.K_SPACE]:
+            self.attack = True
+            self.is_attacking()
+        else:
+            self.attack = False
+        
+        if self.velocity_x != 0 and self.velocity_y != 0:
+            self.velocity_x /= math.sqrt(2)
+            self.velocity_y /= math.sqrt(2)
+
+        
+
+
+    def move(self):
+        self.pos += pygame.math.Vector2(self.velocity_x,self.velocity_y)
+        self.rect.center = self.pos
+
+    def dash(self):
+        if self.dashing == True:
+            if self.mid_dash >=0:
+                self.velocity_x = self.mid_dash * math.cos( math.radians( self.angle))
+                self.velocity_y = self.mid_dash * math.sin( math.radians( self.angle))
+                self.mid_dash -= 5
+
+                #if self.velocity_x != 0 and self.velocity_y != 0:
+                 #   self.velocity_x /= math.sqrt(2)
+                  #  self.velocity_y /= math.sqrt(2)
+            else:
+                self.dashing = False
+                self.dash_cooldown = 30
+                self.mid_dash = self.dash_dist
+        
+        
+
+
+    def is_attacking(self):
+        if self.attack_cooldown == 0:
+            self.attack_cooldown = 60
+            self.attack_x = (math.cos(math.radians(self.angle))) * self.original_attack_range.x
+            self.attack_y = (math.sin(math.radians(-self.angle))) * self.original_attack_range.x
+            self.attack_img = pygame.transform.rotate(self.original_attack_img, - self.angle)
+            self.player_attack_rect = self.attack_img.get_rect (center = (self.rect.centerx + self.attack_x, self.rect.centery - self.attack_y))
+            self.attack_speed = 5
+            self.mid_attack = True
+
+    def player_death(self):
+        global game_state
+        if self.health <= 0 :
+            game_state = 'death_screen'
+        
+            
+        
+    def update(self):
+
+        if self.dashing == False:
+            self.user_input()
+            self.player_rotation()
+        self.move()
+        self.player_death()
+        self.dash()
+        self.dash_cooldown -= 1
+
+        if self.attack_speed > 0 :
+            screen.blit(self.attack_img, self.player_attack_rect)
+            self.attack_speed -= 1
+            self.mid_attack = True
+        else:
+            self.mid_attack = False
+        if self.attack_cooldown > 0:
+            self.attack_cooldown -= 1
+
+class Enemy(pygame.sprite.Sprite):
+    def __init__(self,position,enemy_type):
+        super().__init__(enemy_group, all_sprites_group)
+
+        if enemy_type == 'snail':
+            snail_1 = pygame.image.load('graphics/enemy/snail/snail1.png').convert_alpha()
+            self.frame = [snail_1]
+
+            self.original_snail_combat_surf = pygame.image.load('graphics/enemy/snail/snail1.png').convert_alpha()
+            self.combat_surf = pygame.transform.rotozoom(self.original_snail_combat_surf, 0, 2)
+            self.combat_rect = self.combat_surf.get_rect(center = (960,260))
+            
+            self.health = 100
+            self.speed = 4
+
+            self.vision_rad = 200
+            
+            self.damage = 5
+            self.attack_time = 90
+            
+            
+            self.gold_drop = 50
+
+        if enemy_type == 'zombie':
+            zombie_1 = pygame.image.load('graphics/enemy/zombie/zombie1.png').convert_alpha()
+            self.frame = [zombie_1]
+
+            self.original_zombie_combat_surf = pygame.image.load('graphics/enemy/zombie/zombie_combat1.png').convert_alpha()
+            self.combat_surf = pygame.transform.rotozoom(self.original_zombie_combat_surf, 0, 2)
+            self.combat_rect = self.combat_surf.get_rect(center = (960,260))
+            
+            self.health = 70
+            self.speed = 2
+
+            self.vision_rad = 400
+            
+            self.damage = 10
+            self.attack_time = 50
+            
+            self.gold_drop = 50
+
+        
+        self.attack_now_time = 0    
+        self.animation_index = 0
+        self.image = self.frame[self.animation_index]
+        
+        self.rect = self.image.get_rect()
+        self.rect.center = position
+
+        self.position = pygame.math.Vector2(position)
+        self.direction = pygame.math.Vector2()
+        self.velocity = pygame.math.Vector2()
+        
+
+    def chase_player(self):
+        player_vector = pygame.math.Vector2(player.rect.center)
+        enemy_vector = pygame.math.Vector2(self.rect.center)
+        distance = (player_vector - enemy_vector).magnitude()
+        if distance <= self.vision_rad:
+
+            if distance > 0 :
+                self.direction = (player_vector - enemy_vector).normalize()
+            else:
+                self.direction = pygame.math.Vector2()
+
+            self.velocity = self.direction * self.speed
+            self.position += self.velocity
+
+            self.rect.centerx = self.position.x
+            self.rect.centery = self.position.y
+
+    def update(self):
+        self.chase_player()
+
+
+
+def get_question(dict):
+    global ans_lst, answer, question, answer_id
+    answer_id = randint(0,questions_dict_len ) 
+
+    question = questions_dict['questions'][answer_id]['text']
+    answer = questions_dict['questions'][answer_id]['answer']
+    other_ans_lst = questions_dict['questions'][answer_id]['other_ans']
+    shuffle(other_ans_lst)
+    while len(other_ans_lst) >= 4:
+        other_ans_lst.pop(0)
+    
+    ans_lst = other_ans_lst[:]
+    ans_lst.append(answer)
+    shuffle(ans_lst)
+    
+def setup_combat():
+    global answer_1_rect, answer_2_rect, answer_3_rect, answer_4_rect
+    screen.blit(combat_bachground,(0,0))
+    screen.blit(player.player_combat_surf, player.player_combat_rect)
+    screen.blit(enemy.combat_surf, enemy.combat_rect)
+
+    health_surf = main_1_font.render((f'health: {player.health}'),False,('yellow'))
+    screen.blit(health_surf,health_rect)
+    enemy_health_surf = main_1_font.render((f'enemy health: {enemy.health}'),False,('yellow'))
+    screen.blit(enemy_health_surf,enemy_health_rect)
+
+    
+    
+    question_surf = main_1_font.render((question),False,('yellow'))
+    question_rect = question_surf.get_rect(center = (width // 2, 550))
+    screen.blit(question_surf, question_rect)
+
+    answer_1_surf = main_1_font.render((ans_lst[0]),False,('yellow'))
+    answer_1_rect = answer_1_surf.get_rect(center = (width // 5, 620))
+    pygame.draw.rect(screen,'blue', answer_1_rect, 0)
+    screen.blit(answer_1_surf, answer_1_rect)
+
+    answer_2_surf = main_1_font.render((ans_lst[1]),False,('yellow'))
+    answer_2_rect = answer_2_surf.get_rect(center = ((2 * width) // 5, 620))
+    pygame.draw.rect(screen,'blue', answer_2_rect, 0)
+    screen.blit(answer_2_surf, answer_2_rect)
+
+    answer_3_surf = main_1_font.render((ans_lst[2]),False,('yellow'))
+    answer_3_rect = answer_3_surf.get_rect(center = ((3 * width) // 5, 620))
+    pygame.draw.rect(screen,'blue', answer_3_rect, 0)
+    screen.blit(answer_3_surf, answer_3_rect)
+    
+
+    answer_4_surf = main_1_font.render((ans_lst[3]) ,False,('yellow'))
+    answer_4_rect = answer_4_surf.get_rect(center = ((4 * width) // 5, 620))
+    pygame.draw.rect(screen,'blue', answer_4_rect, 0)
+    screen.blit(answer_4_surf, answer_4_rect)
+
+def answer_check(ans):
+    if answer == ans:
+        enemy.health -= 100
+        enemy.attack_now_time = 0
+        return True
+    else:
+
+        return False
+
+def add_accuarcy(correct, dict_1, dict_2):
+    for x in dict_2['player_stats']:
+        if x['sub_topic'] == dict_1['questions'][answer_id]['sub_topic']:
+            x['no_asked'] += 1
+            if correct == True:
+                x['no_correct'] += 1
+            if x['no_correct'] > 0:
+                x['accuracy'] = (x['no_correct']) / (x['no_asked'])
+    
+
+
+with open('my_questions.json','r') as f:
+    questions_dict = json.loads(f.read())
+
+#json_string = json.dumps(questions_dict, indent=4)
+#with open('my_questions.json', 'w') as f:
+#    f.write(json_string)
+
+with open('playerID.json','r') as f:
+    player_id_dict = json.loads(f.read())
+
+#json_string = json.dumps(player_id_dict, indent=4)
+#with open('playerID.json', 'w') as f:
+#    f.write(json_string)
+
+
+
+height = 720
+width = 1280
+pygame.init()
+screen = pygame.display.set_mode((width,height))
+pygame.display.set_caption('NEA Project')
+clock = pygame.time.Clock()
+game_state = 'game'
+background = pygame.image.load('graphics/background/background.png').convert_alpha()
+original_combat_bachground = pygame.image.load('graphics/background/combat_background.png').convert_alpha()
+combat_bachground = pygame.transform.scale(original_combat_bachground,(width, height))
+
+
+questions_dict_len = len(questions_dict)
+user_ans = 0
+ans_correct = False
+question_given = False
+
+enemy_hit_detection = 0
+hit_detection = True
+
+all_sprites_group = pygame.sprite.Group()
+player = Player()
+all_sprites_group.add(player)
+
+
+
+enemy_group = pygame.sprite.Group()
+enemy = Enemy((400,400),'snail')
+enemy = Enemy((0,0),'snail')
+enemy_group.add(enemy)
+all_sprites_group.add(enemy)
+
+main_1_font = pygame.font.Font('font/Pixeltype.ttf',50)
+health_surf = main_1_font.render((f'health: {player.health}'),False,('yellow'))
+health_rect = health_surf.get_rect(center = (100,100))
+
+enemy_health_surf = main_1_font.render((f'health: {enemy.health}'),False,('yellow'))
+enemy_health_rect = health_surf.get_rect(center = (1080,100))
+
+while True:
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            pygame.quit()
+            exit()
+
+        if game_state == 'combat':
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                    if answer_1_rect.collidepoint(event.pos):
+                        ans_correct = answer_check(ans_lst[0])
+                        add_accuarcy( ans_correct, questions_dict, player_id_dict)
+                        question_given = False
+                        
+                    if answer_2_rect.collidepoint(event.pos):
+                        ans_correct = answer_check(ans_lst[1])
+                        add_accuarcy(ans_correct, questions_dict, player_id_dict)
+                        question_given = False
+
+                    if answer_3_rect.collidepoint(event.pos):
+                        ans_correct = answer_check(ans_lst[2])
+                        add_accuarcy(ans_correct, questions_dict, player_id_dict)
+                        question_given = False
+
+                    if answer_4_rect.collidepoint(event.pos):
+                        ans_correct = answer_check(ans_lst[3])
+                        add_accuarcy(ans_correct, questions_dict, player_id_dict)
+                        question_given = False
+
+                    
+
+
+
+
+
+      
+    if game_state == 'game':
+        screen.blit(background,(-width // 2,- height // 2))
+
+        all_sprites_group.update()
+        all_sprites_group.draw(screen)
+        health_surf = main_1_font.render((f'health: {player.health}'),False,('yellow'))
+        screen.blit(health_surf,health_rect)
+        for e in enemy_group:
+            if player.player_attack_rect.colliderect(e.rect) and hit_detection == True and player.mid_attack == True:
+                game_state = 'combat'
+                hit_detection = False
+
+            if player.rect.colliderect(e.rect) and int(enemy_hit_detection) >= 1:
+                enemy_hit_detection = 0
+                player.health -= enemy.damage
+        
+        if player.attack_cooldown == 0 :
+            hit_detection = True
+        
+        enemy_hit_detection += 0.1
+        #pygame.draw.rect(screen, 'red', player.player_attack_rect, width = 2)
+        #pygame.draw.rect(screen, 'yellow', player.rect, width = 2)
+        pygame.draw.rect(screen, 'blue', enemy.rect, width = 2)
+        
+    if game_state =='combat':
+        if question_given == False:
+            get_question(questions_dict)
+            question_given = True
+        setup_combat()
+        
+        if enemy.health <= 0:
+            game_state = 'game'
+            enemy.kill()
+            player.gold += enemy.gold_drop
+        
+        enemy.attack_now_time += 1
+        if enemy.attack_now_time >= enemy.attack_time:
+            player.health -= enemy.damage
+            enemy.attack_now_time = 0
+        
+
+        
+
+    
+
+        
+
+        
+        
+
+
+    pygame.display.update()
+    clock.tick(60)
