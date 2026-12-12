@@ -1,3 +1,7 @@
+#git add .
+#git commit -m "Describe your changes"
+#git push origin main
+
 import pygame
 from sys import exit
 import math
@@ -17,6 +21,8 @@ class Player(pygame.sprite.Sprite):
         self.image = self.original_image
         self.pos = pygame.math.Vector2(width // 2,height // 2)
         self.rect = self.image.get_rect (center = self.pos)
+        self.mask = pygame.mask.from_surface(self.image)
+        self.mask_img = self.mask.to_surface()
 
         self.movement_speed = 3
         self.time = 0
@@ -231,8 +237,40 @@ class Enemy(pygame.sprite.Sprite):
         self.chase_player()
 
 class Map(pygame.sprite.Sprite):
-    def __init___(self, map_num):
-        rock_img = pygame.image.load('graphics/background/rock_1.png').convert_alpha()
+    def __init__(self):
+        super().__init__()
+        rock_img_orig = pygame.image.load('graphics/background/rock_1.png').convert_alpha()
+        self.image = pygame.transform.rotozoom(rock_img_orig, 0, 2)
+        self.rect = self.image.get_rect()
+        self.mask = pygame.mask.from_surface(self.image)
+        self.map_id = 0
+        self.total_maps = 10
+        self.get_map()
+
+    def get_map(self):
+        if self.map_id == 0:
+            self.map_id = randint(1, self.total_maps)
+        self.load_map()
+
+    def load_map(self):
+        map_positions = {
+            1: (width // 6, height // 3),
+            2: (2 * width // 6, height // 3),
+            3: (3 * width // 6, height // 3),
+            4: (4 * width // 6, height // 3),
+            5: (5 * width // 6, height // 3),
+            6: (width // 6, 2 * height // 3),
+            7: (2 * width // 6, 2 * height // 3),
+            8: (3 * width // 6, 2 * height // 3),
+            9: (4 * width // 6, 2 * height // 3),
+            10: (5 * width // 6, 2 * height // 3)
+        }
+        if self.map_id not in map_positions:
+            raise ValueError(f'Invalid map ID: {self.map_id}')
+        self.rect.center = map_positions[self.map_id]
+
+    def update(self):
+        self.get_map()
         
 
 
@@ -357,6 +395,10 @@ enemy = Enemy((0,0),'snail')
 enemy_group.add(enemy)
 all_sprites_group.add(enemy)
 
+map_group = pygame.sprite.Group()
+map = Map()
+map_group.add(map)
+
 main_1_font = pygame.font.Font('font/Pixeltype.ttf',50)
 health_surf = main_1_font.render((f'health: {player.health}'),False,('yellow'))
 health_rect = health_surf.get_rect(center = (100,100))
@@ -392,20 +434,22 @@ while True:
                         add_accuarcy(ans_correct, questions_dict, player_id_dict)
                         question_given = False
 
-                    
-
-
-
-
-
       
     if game_state == 'game':
         screen.blit(background,(-width // 2,- height // 2))
+        
+        map_group.update()
+        map_group.draw(screen)
 
         all_sprites_group.update()
         all_sprites_group.draw(screen)
+
+
+
         health_surf = main_1_font.render((f'health: {player.health}'),False,('yellow'))
         screen.blit(health_surf,health_rect)
+        screen.blit(player.mask_img, player.rect)
+
         for e in enemy_group:
             if player.player_attack_rect.colliderect(e.rect) and hit_detection == True and player.mid_attack == True:
                 game_state = 'combat'
