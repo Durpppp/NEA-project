@@ -230,6 +230,10 @@ class Enemy(pygame.sprite.Sprite):
     def update(self):
         self.chase_player()
 
+class Map(pygame.sprite.Sprite):
+    def __init___(self, map_num):
+        rock_img = pygame.image.load('graphics/background/rock_1.png').convert_alpha()
+        
 
 
 def get_question(dict):
