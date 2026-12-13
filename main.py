@@ -16,7 +16,6 @@ class Player(pygame.sprite.Sprite):
         self.player_idle = [player_idle_1]
 
         self.player_index = 0
-
         self.original_image = self.player_idle[self.player_index]
         self.image = self.original_image
         self.pos = pygame.math.Vector2(width // 2,height // 2)
@@ -170,7 +169,6 @@ class Player(pygame.sprite.Sprite):
             self.mid_attack = False
         if self.attack_cooldown > 0:
             self.attack_cooldown -= 1
-
 
 class Enemy(pygame.sprite.Sprite):
     def __init__(self,position,enemy_type):
@@ -357,7 +355,7 @@ def add_accuarcy(correct, dict_1, dict_2):
                 x['accuracy'] = (x['no_correct']) / (x['no_asked'])
     
 
-
+#json
 with open('my_questions.json','r') as f:
     questions_dict = json.loads(f.read())
 
@@ -373,7 +371,7 @@ with open('playerID.json','r') as f:
 #    f.write(json_string)
 
 
-
+#loading 
 height = 720
 width = 1280
 pygame.init()
@@ -381,6 +379,9 @@ screen = pygame.display.set_mode((width,height))
 pygame.display.set_caption('NEA Project')
 clock = pygame.time.Clock()
 game_state = 'game'
+
+
+#map
 background = pygame.image.load('graphics/background/background.png').convert_alpha()
 original_combat_bachground = pygame.image.load('graphics/background/combat_background.png').convert_alpha()
 combat_bachground = pygame.transform.scale(original_combat_bachground,(width, height))
@@ -389,26 +390,31 @@ map_group = pygame.sprite.Group()
 map = Map()
 map_group.add(map)
 
+#questions
 questions_dict_len = len(questions_dict)
 user_ans = 0
 ans_correct = False
 question_given = False
 
-enemy_hit_detection = 0
-hit_detection = True
-
+#player
 all_sprites_group = pygame.sprite.Group()
 player = Player()
 all_sprites_group.add(player)
 
+#relationship
+enemy_hit_detection = 0
+hit_detection = True
 
-
+#enemy
+enemy_spawn = [(400,400),(0,0),(800,400),(400,800),(0,800),(800,0)] ]
 enemy_group = pygame.sprite.Group()
 current_enemy = None
 Enemy((400,400),'snail')
 Enemy((0,0),'snail')
 
+#text
 main_1_font = pygame.font.Font('font/Pixeltype.ttf',50)
+
 health_surf = main_1_font.render((f'health: {player.health}'),False,('yellow'))
 health_rect = health_surf.get_rect(center = (100,100))
 
@@ -440,11 +446,18 @@ while True:
                         ans_correct = answer_check(ans_lst[3])
                         add_accuarcy(ans_correct, questions_dict, player_id_dict)
                         question_given = False
-
+        if game_state == 'menu':
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if start_button_rect.collidepoint(event.pos):
+                    game_state = 'game'
+                if quit_button_rect.collidepoint(event.pos):
+                    pygame.quit()
+                    exit()
       
     if game_state == 'game':
         screen.blit(background,(-width // 2,- height // 2))
-        
+
+        #sprites
         map_group.update()
         map_group.draw(screen)
 
@@ -452,17 +465,19 @@ while True:
         all_sprites_group.draw(screen)
 
 
-
+        #ui
         health_surf = main_1_font.render((f'health: {player.health}'),False,('yellow'))
         screen.blit(health_surf,health_rect)
         #screen.blit(player.mask_img, player.rect)
 
         for e in enemy_group:
+            #player attack
             if player.player_attack_rect.colliderect(e.rect) and hit_detection == True and player.mid_attack == True:
                 game_state = 'combat'
                 hit_detection = False
                 current_enemy = e
-
+            
+            #enemy attack
             if player.rect.colliderect(e.rect) and int(enemy_hit_detection) >= 1:
                 enemy_hit_detection = 0
                 player.health -= e.damage
@@ -476,11 +491,13 @@ while True:
 
         
     if game_state =='combat':
+        #setup
         if question_given == False:
             get_question(questions_dict)
             question_given = True
         setup_combat(current_enemy)
-        
+
+        #player damage
         if current_enemy.health <= 0:
             game_state = 'game'
             current_enemy.kill()
@@ -488,6 +505,7 @@ while True:
             current_enemy.attack_now_time = 0
             current_enemy = None
 
+        #enemy damage
         else:
             current_enemy.attack_now_time += 1
             if current_enemy.attack_now_time >= current_enemy.attack_time:
