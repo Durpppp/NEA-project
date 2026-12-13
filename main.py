@@ -22,7 +22,7 @@ class Player(pygame.sprite.Sprite):
         self.pos = pygame.math.Vector2(width // 2,height // 2)
         self.rect = self.image.get_rect (center = self.pos)
         self.mask = pygame.mask.from_surface(self.image)
-        self.mask_img = self.mask.to_surface()
+        self.mask_img = self.mask.to_surface(setcolor=(255, 0, 0, 255), unsetcolor=(0, 0, 0, 0))
 
         self.movement_speed = 3
         self.time = 0
@@ -70,6 +70,7 @@ class Player(pygame.sprite.Sprite):
             
         self.image = pygame.transform.rotate(self.original_image, - self.angle)
         self.rect = self.image.get_rect(center = self.rect.center)
+        self.mask = pygame.mask.from_surface(self.image)
 
     def user_input (self):
 
@@ -102,23 +103,24 @@ class Player(pygame.sprite.Sprite):
     def move(self):
         self.pos.x += self.velocity_x
         self.rect.centerx = self.pos.x
-        for i in map_group:
-                    while self.mask.overlap(i.mask, (int(i.rect.x - self.rect.x), int(i.rect.y - self.rect.y))):
-                            if self.velocity_x < 0:
-                                self.rect.x +=1
-        
-                            if self.velocity_x > 0:
-                                self.rect.x -=1
-                            self.pos.x = self.rect.centerx
-        self.pos.y += self.velocity_y
-        self.rect.centery = self.pos.y
-        while self.mask.overlap(i.mask, (int(i.rect.x - self.rect.x), int(i.rect.y - self.rect.y))):
-                    if self.velocity_y < 0:
-                        self.rect.y +=1
+        if map_group:
+            for i in map_group:
+                        while self.mask.overlap(i.mask, (int(i.rect.x - self.rect.x), int(i.rect.y - self.rect.y))) and self.velocity_x != 0:
+                                if self.velocity_x < 0:
+                                    self.rect.x +=1
+            
+                                if self.velocity_x > 0:
+                                    self.rect.x -=1
+                                self.pos.x = self.rect.centerx
+            self.pos.y += self.velocity_y
+            self.rect.centery = self.pos.y
+            while self.mask.overlap(i.mask, (int(i.rect.x - self.rect.x), int(i.rect.y - self.rect.y))) and self.velocity_y != 0:
+                        if self.velocity_y < 0:
+                            self.rect.y +=1
 
-                    if self.velocity_y > 0:
-                        self.rect.y -=1
-                    self.pos.y = self.rect.centery     
+                        if self.velocity_y > 0:
+                            self.rect.y -=1
+                        self.pos.y = self.rect.centery     
     
     def dash(self):
         if self.dashing == True:
@@ -297,15 +299,16 @@ def get_question(dict):
     ans_lst.append(answer)
     shuffle(ans_lst)
     
-def setup_combat():
+def setup_combat(x):
     global answer_1_rect, answer_2_rect, answer_3_rect, answer_4_rect
     screen.blit(combat_bachground,(0,0))
     screen.blit(player.player_combat_surf, player.player_combat_rect)
-    screen.blit(enemy.combat_surf, enemy.combat_rect)
+    screen.blit(x.combat_surf, x.combat_rect)
 
     health_surf = main_1_font.render((f'health: {player.health}'),False,('yellow'))
     screen.blit(health_surf,health_rect)
-    enemy_health_surf = main_1_font.render((f'enemy health: {enemy.health}'),False,('yellow'))
+    enemy_health_surf = main_1_font.render((f'enemy health: {x.health}'),False,('yellow'))
+    enemy_health_rect = health_surf.get_rect(center = (1080,100))
     screen.blit(enemy_health_surf,enemy_health_rect)
 
     
@@ -337,8 +340,8 @@ def setup_combat():
 
 def answer_check(ans):
     if answer == ans:
-        enemy.health -= 100
-        enemy.attack_now_time = 0
+        current_enemy.health -= 100
+        current_enemy.attack_now_time = 0
         return True
     else:
 
@@ -401,17 +404,14 @@ all_sprites_group.add(player)
 
 
 enemy_group = pygame.sprite.Group()
-#enemy = Enemy((400,400),'snail')
-enemy = Enemy((0,0),'snail')
-enemy_group.add(enemy)
-all_sprites_group.add(enemy)
+current_enemy = None
+Enemy((400,400),'snail')
+Enemy((0,0),'snail')
 
 main_1_font = pygame.font.Font('font/Pixeltype.ttf',50)
 health_surf = main_1_font.render((f'health: {player.health}'),False,('yellow'))
 health_rect = health_surf.get_rect(center = (100,100))
 
-enemy_health_surf = main_1_font.render((f'health: {enemy.health}'),False,('yellow'))
-enemy_health_rect = health_surf.get_rect(center = (1080,100))
 
 while True:
     for event in pygame.event.get():
@@ -455,16 +455,17 @@ while True:
 
         health_surf = main_1_font.render((f'health: {player.health}'),False,('yellow'))
         screen.blit(health_surf,health_rect)
-        screen.blit(player.mask_img, player.rect)
+        #screen.blit(player.mask_img, player.rect)
 
         for e in enemy_group:
             if player.player_attack_rect.colliderect(e.rect) and hit_detection == True and player.mid_attack == True:
                 game_state = 'combat'
                 hit_detection = False
+                current_enemy = e
 
             if player.rect.colliderect(e.rect) and int(enemy_hit_detection) >= 1:
                 enemy_hit_detection = 0
-                player.health -= enemy.damage
+                player.health -= e.damage
         
         if player.attack_cooldown == 0 :
             hit_detection = True
@@ -472,23 +473,26 @@ while True:
         enemy_hit_detection += 0.1
         #pygame.draw.rect(screen, 'red', player.player_attack_rect, width = 2)
         #pygame.draw.rect(screen, 'yellow', player.rect, width = 2)
-        pygame.draw.rect(screen, 'blue', enemy.rect, width = 2)
+
         
     if game_state =='combat':
         if question_given == False:
             get_question(questions_dict)
             question_given = True
-        setup_combat()
+        setup_combat(current_enemy)
         
-        if enemy.health <= 0:
+        if current_enemy.health <= 0:
             game_state = 'game'
-            enemy.kill()
-            player.gold += enemy.gold_drop
-        
-        enemy.attack_now_time += 1
-        if enemy.attack_now_time >= enemy.attack_time:
-            player.health -= enemy.damage
-            enemy.attack_now_time = 0
+            current_enemy.kill()
+            player.gold += current_enemy.gold_drop
+            current_enemy.attack_now_time = 0
+            current_enemy = None
+
+        else:
+            current_enemy.attack_now_time += 1
+            if current_enemy.attack_now_time >= current_enemy.attack_time:
+                player.health -= current_enemy.damage
+                current_enemy.attack_now_time = 0
         
 
         
