@@ -60,7 +60,6 @@ class Player(pygame.sprite.Sprite):
         self.player_combat_surf = pygame.transform.rotozoom(self.original_player_combat_surf, 0, 3)
         self.player_combat_rect = self.player_combat_surf.get_rect(center = (360,360))
 
-
     def player_rotation(self): 
         self.mouse_coords = pygame.mouse.get_pos()
 
@@ -71,7 +70,6 @@ class Player(pygame.sprite.Sprite):
             
         self.image = pygame.transform.rotate(self.original_image, - self.angle)
         self.rect = self.image.get_rect(center = self.rect.center)
-
 
     def user_input (self):
 
@@ -101,13 +99,27 @@ class Player(pygame.sprite.Sprite):
             self.velocity_x /= math.sqrt(2)
             self.velocity_y /= math.sqrt(2)
 
-        
-
-
     def move(self):
-        self.pos += pygame.math.Vector2(self.velocity_x,self.velocity_y)
-        self.rect.center = self.pos
+        self.pos.x += self.velocity_x
+        self.rect.centerx = self.pos.x
+        for i in map_group:
+                    while self.mask.overlap(i.mask, (int(i.rect.x - self.rect.x), int(i.rect.y - self.rect.y))):
+                            if self.velocity_x < 0:
+                                self.rect.x +=1
+        
+                            if self.velocity_x > 0:
+                                self.rect.x -=1
+                            self.pos.x = self.rect.centerx
+        self.pos.y += self.velocity_y
+        self.rect.centery = self.pos.y
+        while self.mask.overlap(i.mask, (int(i.rect.x - self.rect.x), int(i.rect.y - self.rect.y))):
+                    if self.velocity_y < 0:
+                        self.rect.y +=1
 
+                    if self.velocity_y > 0:
+                        self.rect.y -=1
+                    self.pos.y = self.rect.centery     
+    
     def dash(self):
         if self.dashing == True:
             if self.mid_dash >=0:
@@ -122,9 +134,6 @@ class Player(pygame.sprite.Sprite):
                 self.dashing = False
                 self.dash_cooldown = 30
                 self.mid_dash = self.dash_dist
-        
-        
-
 
     def is_attacking(self):
         if self.attack_cooldown == 0:
@@ -139,9 +148,7 @@ class Player(pygame.sprite.Sprite):
     def player_death(self):
         global game_state
         if self.health <= 0 :
-            game_state = 'death_screen'
-        
-            
+            game_state = 'death_screen'    
         
     def update(self):
 
@@ -161,6 +168,7 @@ class Player(pygame.sprite.Sprite):
             self.mid_attack = False
         if self.attack_cooldown > 0:
             self.attack_cooldown -= 1
+
 
 class Enemy(pygame.sprite.Sprite):
     def __init__(self,position,enemy_type):
@@ -374,6 +382,9 @@ background = pygame.image.load('graphics/background/background.png').convert_alp
 original_combat_bachground = pygame.image.load('graphics/background/combat_background.png').convert_alpha()
 combat_bachground = pygame.transform.scale(original_combat_bachground,(width, height))
 
+map_group = pygame.sprite.Group()
+map = Map()
+map_group.add(map)
 
 questions_dict_len = len(questions_dict)
 user_ans = 0
@@ -390,14 +401,10 @@ all_sprites_group.add(player)
 
 
 enemy_group = pygame.sprite.Group()
-enemy = Enemy((400,400),'snail')
+#enemy = Enemy((400,400),'snail')
 enemy = Enemy((0,0),'snail')
 enemy_group.add(enemy)
 all_sprites_group.add(enemy)
-
-map_group = pygame.sprite.Group()
-map = Map()
-map_group.add(map)
 
 main_1_font = pygame.font.Font('font/Pixeltype.ttf',50)
 health_surf = main_1_font.render((f'health: {player.health}'),False,('yellow'))
