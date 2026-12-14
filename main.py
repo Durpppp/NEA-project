@@ -12,15 +12,17 @@ class Player(pygame.sprite.Sprite):
     def __init__(self):
         super().__init__()
 
-        player_idle_1 = pygame.image.load('graphics/player/player_stand.png').convert_alpha()
-        self.player_idle = [player_idle_1]
-
-        self.player_index = 0
-        self.original_image = self.player_idle[self.player_index]
+        self.original_image = pygame.image.load('graphics/player/player_2.png').convert_alpha()
         self.image = self.original_image
         self.pos = pygame.math.Vector2(width // 2,height // 2)
-        self.rect = self.image.get_rect (center = self.pos)
-        self.mask = pygame.mask.from_surface(self.image)
+        self.body_anchor = pygame.math.Vector2(25,28)
+        self.angle = 0
+
+        self.rect = self.original_image.get_rect(center=self.pos)
+        self.collision_rect = pygame.Rect(0, 0, 60, 60)
+        self.collision_rect.center = self.pos
+        
+        self.mask =  pygame.mask.Mask((60, 60), fill=True)
         self.mask_img = self.mask.to_surface(setcolor=(255, 0, 0, 255), unsetcolor=(0, 0, 0, 0))
 
         self.movement_speed = 3
@@ -55,21 +57,27 @@ class Player(pygame.sprite.Sprite):
         self.attack_y = 0
         self.attack_dist = 0 
 
-        self.original_player_combat_surf = pygame.image.load('graphics/player/player_stand.png').convert_alpha()
+        self.original_player_combat_surf = pygame.image.load('graphics/player/player_2.png').convert_alpha()
         self.player_combat_surf = pygame.transform.rotozoom(self.original_player_combat_surf, 0, 3)
         self.player_combat_rect = self.player_combat_surf.get_rect(center = (360,360))
+
 
     def player_rotation(self): 
         self.mouse_coords = pygame.mouse.get_pos()
 
-        self.x_change_mouse_player = self.mouse_coords[0] - self.rect.centerx
-        self.y_change_mouse_player = self.mouse_coords[1] - self.rect.centery
+        self.x_change_mouse_player = self.mouse_coords[0] - self.pos.x
+        self.y_change_mouse_player = self.mouse_coords[1] - self.pos.y
 
         self.angle = math.degrees(math.atan2(self.y_change_mouse_player, self.x_change_mouse_player))
-            
-        self.image = pygame.transform.rotate(self.original_image, - self.angle)
-        self.rect = self.image.get_rect(center = self.rect.center)
-        self.mask = pygame.mask.from_surface(self.image)
+        rotation_angle = - self.angle
+
+        self.image = pygame.transform.rotate(self.original_image, rotation_angle)
+        
+        original_offset = (self.body_anchor - pygame.math.Vector2(self.original_image.get_size()) / 2)
+        rotated_offset = original_offset.rotate( -rotation_angle)
+        image_center = self.pos - rotated_offset
+        self.rect = self.image.get_rect(center=image_center)
+        self.update_visual_position()
 
     def user_input (self):
 
@@ -100,27 +108,46 @@ class Player(pygame.sprite.Sprite):
             self.velocity_y /= math.sqrt(2)
 
     def move(self):
-        self.pos.x += self.velocity_x
-        self.rect.centerx = self.pos.x
-        if map_group:
-            for i in map_group:
-                        while self.mask.overlap(i.mask, (int(i.rect.x - self.rect.x), int(i.rect.y - self.rect.y))) and self.velocity_x != 0:
-                                if self.velocity_x < 0:
-                                    self.rect.x +=1
-            
-                                if self.velocity_x > 0:
-                                    self.rect.x -=1
-                                self.pos.x = self.rect.centerx
-            self.pos.y += self.velocity_y
-            self.rect.centery = self.pos.y
-            while self.mask.overlap(i.mask, (int(i.rect.x - self.rect.x), int(i.rect.y - self.rect.y))) and self.velocity_y != 0:
-                        if self.velocity_y < 0:
-                            self.rect.y +=1
+        steps_x = max(1, math.ceil(abs(self.velocity_x)))
+        step_x = self.velocity_x / steps_x
 
-                        if self.velocity_y > 0:
-                            self.rect.y -=1
-                        self.pos.y = self.rect.centery     
-    
+        for i in range(steps_x):
+            old_x = self.pos.x
+            self.pos.x += step_x
+            self.collision_rect.centerx = round(self.pos.x)
+
+            for i in map_group:
+                offset = (i.rect.x - self.collision_rect.x, i.rect.y - self.collision_rect.y)
+
+                if self.mask.overlap(i.mask, offset):
+                    self.pos.x = old_x
+                    self.collision_rect.centerx = round(old_x)
+                    
+        steps_y = max(1, math.ceil(abs(self.velocity_y)))
+        step_y = self.velocity_y / steps_y
+
+        for i in range(steps_y):
+            old_y = self.pos.y
+            self.pos.y += step_y
+            self.collision_rect.centery = round(self.pos.y)
+
+            for i in map_group:
+                offset = (i.rect.x - self.collision_rect.x, i.rect.y - self.collision_rect.y)
+
+                if self.mask.overlap(i.mask, offset):
+                    self.pos.y = old_y
+                    self.collision_rect.centery = round(old_y)
+        self.update_visual_position()
+
+    def update_visual_position(self):
+        rotation_angle = - self.angle
+
+        original_offset = (self.body_anchor - pygame.Vector2(self.original_image.get_size()) / 2)
+        rotated_offset = original_offset.rotate(-rotation_angle)
+        
+        image_center = self.pos - rotated_offset
+        self.rect = self.image.get_rect(center=(round(image_center.x), round(image_center.y)))
+
     def dash(self):
         if self.dashing == True:
             if self.mid_dash >=0:
@@ -152,7 +179,6 @@ class Player(pygame.sprite.Sprite):
             game_state = 'death_screen'    
         
     def update(self):
-
         if self.dashing == False:
             self.player_rotation()
             self.user_input()
@@ -225,7 +251,7 @@ class Enemy(pygame.sprite.Sprite):
         
 
     def chase_player(self):
-        player_vector = pygame.math.Vector2(player.rect.center)
+        player_vector = pygame.math.Vector2(player.pos)
         enemy_vector = pygame.math.Vector2(self.rect.center)
         distance = (player_vector - enemy_vector).magnitude()
         if distance <= self.vision_rad:
@@ -312,6 +338,16 @@ class button(pygame.sprite.Sprite):
         self.draw()
 
         
+def load_level():
+    map_group.empty()
+    map_group.add(Map())
+
+    enemy_group.empty()
+    enemy_spawn = enemy_spawns[randint(0, len(enemy_spawns) - 1)]
+    enemy_type = enemy_types[randint(0, len(enemy_types) - 1)]
+    enemy_group.add(Enemy(enemy_spawn, enemy_type))
+
+    player.pos = pygame.math.Vector2(width // 2, height // 2)
 
 def get_question(dict):
     global ans_lst, answer, question, answer_id
@@ -402,15 +438,17 @@ with open('playerID.json','r') as f:
 #    f.write(json_string)
 
 
-#loading 
+#game load
 height = 720
 width = 1280
 pygame.init()
 screen = pygame.display.set_mode((width,height))
 pygame.display.set_caption('NEA Project')
 clock = pygame.time.Clock()
-game_state = 'main_menu'
 
+game_state = 'main_menu'
+game_level = 0
+game_level_time = 0
 
 #map
 background = pygame.image.load('graphics/background/background.png').convert_alpha()
@@ -441,7 +479,8 @@ enemy_hit_detection = 0
 hit_detection = True
 
 #enemy
-enemy_spawn = [(400,400),(0,0),(800,400),(400,800),(0,800),(800,0)]
+enemy_spawns = [(400,400),(0,0),(800,400),(400,800),(0,800),(800,0)]
+enemy_types = ['snail']
 enemy_group = pygame.sprite.Group()
 current_enemy = None
 
@@ -480,6 +519,7 @@ while True:
                         add_accuarcy(ans_correct, questions_dict, player_id_dict)
                         question_given = False
 
+
     if game_state == 'main_menu':
         screen.blit(background,(-width // 2,- height // 2))
         main_menu_button.update()
@@ -491,6 +531,7 @@ while True:
             map_group.empty()
             map = Map()
             map_group.add(map)
+            game_level = 1
 
             all_sprites_group.empty()
             player = Player()
@@ -500,13 +541,26 @@ while True:
             
             enemy_group.empty()
             Enemy((400,400),'snail')
-            Enemy((0,0),'snail')
 
             game_state = 'game'
 
       
     if game_state == 'game':
+
         screen.blit(background,(-width // 2,- height // 2))
+        #load level
+        if not enemy_group:
+            load_level()
+            game_level += 1
+            game_level_time = 0
+
+        if game_level_time < 60:
+            game_level_time += 1
+            game_level_surf = main_1_font.render((f'level: {game_level}'),False,('yellow'))
+            game_level_rect = game_level_surf.get_rect(center = (width // 2, 100))
+            screen.blit(game_level_surf,game_level_rect)
+
+
 
         #sprites
         map_group.update()
@@ -529,7 +583,7 @@ while True:
                 current_enemy = e
             
             #enemy attack
-            if player.rect.colliderect(e.rect) and int(enemy_hit_detection) >= 1:
+            if player.collision_rect.colliderect(e.rect) and int(enemy_hit_detection) >= 1:
                 enemy_hit_detection = 0
                 player.health -= e.damage
         
@@ -538,12 +592,12 @@ while True:
 
         if player.health <= 0:
             game_state = 'death_screen'
-            
             current_enemy = None
         
         enemy_hit_detection += 0.1
-        #pygame.draw.rect(screen, 'red', player.player_attack_rect, width = 2)
-        #pygame.draw.rect(screen, 'yellow', player.rect, width = 2)
+        screen.blit(player.mask_img, player.collision_rect)
+        pygame.draw.rect(screen, 'yellow', player.rect, 2)
+        pygame.draw.rect(screen, 'green', player.collision_rect, 2)
 
         
     if game_state =='combat':
@@ -571,6 +625,7 @@ while True:
             game_state = 'death_screen'
             current_enemy.attack_now_time = 0
             current_enemy = None
+
         
     if game_state == 'death_screen':
         screen.fill('black')
@@ -590,9 +645,6 @@ while True:
             enemy_group.empty()
             map_group.empty()
 
-
-
-    
 
         
 
