@@ -154,8 +154,8 @@ class Player(pygame.sprite.Sprite):
     def update(self):
 
         if self.dashing == False:
-            self.user_input()
             self.player_rotation()
+            self.user_input()
         self.move()
         self.player_death()
         self.dash()
@@ -280,7 +280,38 @@ class Map(pygame.sprite.Sprite):
     def update(self):
         self.get_map()
         
+class button(pygame.sprite.Sprite):
+    def __init__(self,position,text):
+        super().__init__()
+        self.font = pygame.font.Font('font/Pixeltype.ttf',50)
+        self.text_surf = self.font.render(text,False,('yellow'))
+        self.text_rect = self.text_surf.get_rect(center = position)
+        self.image = pygame.Surface(self.text_rect.size)
+        self.rect = self.image.get_rect(center = position)
 
+    def draw(self):
+        pygame.draw.rect(screen,'blue', self.rect, 0)
+        screen.blit(self.text_surf, self.text_rect)
+
+    def is_clicked(self):
+        mouse_pos = pygame.mouse.get_pos()
+        if self.rect.collidepoint(mouse_pos) and pygame.mouse.get_pressed()[0]:
+            return True
+        return False
+    
+    def hover(self):
+        mouse_pos = pygame.mouse.get_pos()
+        if self.rect.collidepoint(mouse_pos):
+            pygame.draw.rect(screen,'red', self.rect, 0)
+            screen.blit(self.text_surf, self.text_rect)
+        else:
+            pygame.draw.rect(screen,'blue', self.rect, 0)
+            screen.blit(self.text_surf, self.text_rect)
+    def update(self):
+        self.hover()
+        self.draw()
+
+        
 
 def get_question(dict):
     global ans_lst, answer, question, answer_id
@@ -378,7 +409,7 @@ pygame.init()
 screen = pygame.display.set_mode((width,height))
 pygame.display.set_caption('NEA Project')
 clock = pygame.time.Clock()
-game_state = 'game'
+game_state = 'main_menu'
 
 
 #map
@@ -387,8 +418,13 @@ original_combat_bachground = pygame.image.load('graphics/background/combat_backg
 combat_bachground = pygame.transform.scale(original_combat_bachground,(width, height))
 
 map_group = pygame.sprite.Group()
-map = Map()
-map_group.add(map)
+
+
+#buttons
+button_group = pygame.sprite.Group()
+main_menu_button = button((width // 2, height // 2), 'press to start')
+back_to_menu_button = button((width // 2, height // 2 + 100), 'back to menu')
+
 
 #questions
 questions_dict_len = len(questions_dict)
@@ -398,25 +434,22 @@ question_given = False
 
 #player
 all_sprites_group = pygame.sprite.Group()
-player = Player()
-all_sprites_group.add(player)
+
 
 #relationship
 enemy_hit_detection = 0
 hit_detection = True
 
 #enemy
-enemy_spawn = [(400,400),(0,0),(800,400),(400,800),(0,800),(800,0)] ]
+enemy_spawn = [(400,400),(0,0),(800,400),(400,800),(0,800),(800,0)]
 enemy_group = pygame.sprite.Group()
 current_enemy = None
-Enemy((400,400),'snail')
-Enemy((0,0),'snail')
+
 
 #text
 main_1_font = pygame.font.Font('font/Pixeltype.ttf',50)
 
-health_surf = main_1_font.render((f'health: {player.health}'),False,('yellow'))
-health_rect = health_surf.get_rect(center = (100,100))
+
 
 
 while True:
@@ -446,13 +479,31 @@ while True:
                         ans_correct = answer_check(ans_lst[3])
                         add_accuarcy(ans_correct, questions_dict, player_id_dict)
                         question_given = False
-        if game_state == 'menu':
-            if event.type == pygame.MOUSEBUTTONDOWN:
-                if start_button_rect.collidepoint(event.pos):
-                    game_state = 'game'
-                if quit_button_rect.collidepoint(event.pos):
-                    pygame.quit()
-                    exit()
+
+    if game_state == 'main_menu':
+        screen.blit(background,(-width // 2,- height // 2))
+        main_menu_button.update()
+        if main_menu_button.is_clicked():
+
+            main_menu_button.kill()
+            button_group.empty()
+            
+            map_group.empty()
+            map = Map()
+            map_group.add(map)
+
+            all_sprites_group.empty()
+            player = Player()
+            all_sprites_group.add(player)
+            health_surf = main_1_font.render((f'health: {player.health}'),False,('yellow'))
+            health_rect = health_surf.get_rect(center = (100,100))
+            
+            enemy_group.empty()
+            Enemy((400,400),'snail')
+            Enemy((0,0),'snail')
+
+            game_state = 'game'
+
       
     if game_state == 'game':
         screen.blit(background,(-width // 2,- height // 2))
@@ -484,6 +535,11 @@ while True:
         
         if player.attack_cooldown == 0 :
             hit_detection = True
+
+        if player.health <= 0:
+            game_state = 'death_screen'
+            
+            current_enemy = None
         
         enemy_hit_detection += 0.1
         #pygame.draw.rect(screen, 'red', player.player_attack_rect, width = 2)
@@ -511,9 +567,30 @@ while True:
             if current_enemy.attack_now_time >= current_enemy.attack_time:
                 player.health -= current_enemy.damage
                 current_enemy.attack_now_time = 0
+        if player.health <= 0:
+            game_state = 'death_screen'
+            current_enemy.attack_now_time = 0
+            current_enemy = None
         
+    if game_state == 'death_screen':
+        screen.fill('black')
 
-        
+        death_surf = main_1_font.render((f'you died'),False,('yellow'))
+        death_rect = death_surf.get_rect(center = (width // 2, height // 2))
+        screen.blit(death_surf,death_rect)
+
+        back_to_menu_button.update()
+        if back_to_menu_button.is_clicked():
+            back_to_menu_button.kill()
+            button_group.empty()
+            game_state = 'main_menu'
+            player.health = player.health_total
+            player.gold = player.start_gold
+            all_sprites_group.empty()
+            enemy_group.empty()
+            map_group.empty()
+
+
 
     
 
