@@ -14,7 +14,7 @@ class Player(pygame.sprite.Sprite):
 
         self.original_image = pygame.image.load('graphics/player/player_2.png').convert_alpha()
         self.image = self.original_image
-        self.pos = pygame.math.Vector2(width // 2,height // 2)
+        self.pos = pygame.math.Vector2(width // 4,height // 2)
         self.body_anchor = pygame.math.Vector2(25,28)
         self.angle = 0
 
@@ -23,7 +23,7 @@ class Player(pygame.sprite.Sprite):
         self.collision_rect.center = self.pos
         
         self.mask =  pygame.mask.Mask((60, 60), fill=True)
-        self.mask_img = self.mask.to_surface(setcolor=(255, 0, 0, 255), unsetcolor=(0, 0, 0, 0))
+        #self.mask_img = self.mask.to_surface(setcolor=(255, 0, 0, 255), unsetcolor=(0, 0, 0, 0))
 
         self.movement_speed = 3
         self.time = 0
@@ -39,6 +39,10 @@ class Player(pygame.sprite.Sprite):
 
         self.health_total = 100
         self.health = self.health_total
+        self.attack_damage = 100
+        self.damage_reduction = 0
+        self.weapon_level = 0
+        self.armor_level = 0
 
         original_player_attack_1 = pygame.image.load('graphics/player/attack/attack_1.png').convert_alpha()
         player_attack_1 = pygame.transform.scale(original_player_attack_1, (100,100))
@@ -119,7 +123,7 @@ class Player(pygame.sprite.Sprite):
             for i in map_group:
                 offset = (i.rect.x - self.collision_rect.x, i.rect.y - self.collision_rect.y)
 
-                if self.mask.overlap(i.mask, offset):
+                if self.mask.overlap(i.mask, offset) or self.pos.x < 0 or self.pos.x > width:
                     self.pos.x = old_x
                     self.collision_rect.centerx = round(old_x)
                     
@@ -134,7 +138,7 @@ class Player(pygame.sprite.Sprite):
             for i in map_group:
                 offset = (i.rect.x - self.collision_rect.x, i.rect.y - self.collision_rect.y)
 
-                if self.mask.overlap(i.mask, offset):
+                if self.mask.overlap(i.mask, offset) or self.pos.y < 0 or self.pos.y > height:
                     self.pos.y = old_y
                     self.collision_rect.centery = round(old_y)
         self.update_visual_position()
@@ -271,20 +275,40 @@ class Enemy(pygame.sprite.Sprite):
         self.chase_player()
 
 class Map(pygame.sprite.Sprite):
-    def __init__(self):
+    def __init__(self,):
         super().__init__()
-        rock_img_orig = pygame.image.load('graphics/background/rock_1.png').convert_alpha()
-        self.image = pygame.transform.rotozoom(rock_img_orig, 0, 2)
-        self.rect = self.image.get_rect()
-        self.mask = pygame.mask.from_surface(self.image)
+        self.rock_img_orig = pygame.image.load('graphics/background/rock_1.png').convert_alpha()
+        self.rock_img = pygame.transform.rotozoom(self.rock_img_orig, 0, 2)
+        self.rock_rect = self.rock_img.get_rect()
+        self.rock_mask = pygame.mask.from_surface(self.rock_img)
+
+        self.shop_img_orig = pygame.image.load('graphics/background/shop.png').convert_alpha()
+        self.shop_img = pygame.transform.rotozoom(self.shop_img_orig, 0, 2)
+        self.shop_rect = self.shop_img.get_rect(center = (width //2, height // 2))
+        self.shop_mask = pygame.mask.from_surface(self.shop_img)
+        
+
+        self.objects = ['rock']
         self.map_id = 0
         self.total_maps = 10
-        self.get_map()
+
+    def get_object(self):
+        
+        self.object = self.objects[randint(0, len(self.objects) - 1)]
+        if self.object == 'rock':
+            self.image = self.rock_img
+            self.rect = self.rock_rect
+            self.mask = self.rock_mask
+
+    def special_map(self):
+        self.image = self.shop_img
+        self.rect = self.shop_rect
+        self.mask = self.shop_mask
+        
 
     def get_map(self):
         if self.map_id == 0:
             self.map_id = randint(1, self.total_maps)
-        self.load_map()
 
     def load_map(self):
         map_positions = {
@@ -304,19 +328,59 @@ class Map(pygame.sprite.Sprite):
         self.rect.center = map_positions[self.map_id]
 
     def update(self):
-        self.get_map()
-        
+        if game_level == 0:
+            self.special_map()
+        else:   
+            self.get_map()
+            self.get_object()
+            self.load_map()
+            
 class button(pygame.sprite.Sprite):
-    def __init__(self,position,text):
+    def __init__(self, position, text, size=None, normal_color='blue',
+                 hover_color='red', text_color='yellow', border_color='yellow'):
         super().__init__()
         self.font = pygame.font.Font('font/Pixeltype.ttf',50)
-        self.text_surf = self.font.render(text,False,('yellow'))
-        self.text_rect = self.text_surf.get_rect(center = position)
-        self.image = pygame.Surface(self.text_rect.size)
-        self.rect = self.image.get_rect(center = position)
+        self.normal_color = normal_color
+        self.hover_color = hover_color
+        self.text_color = text_color
+        self.border_color = border_color
+        self.size = size
+        self.set_text(text)
+        self.set_position(position)
+
+    def set_text(self, text):
+        self.text_surf = self.font.render(text, False, self.text_color)
+        if self.size == None:
+            rect_size = (self.text_surf.get_width() + 20,
+                         self.text_surf.get_height() + 10)
+        else:
+            rect_size = self.size
+
+        position = getattr(self, 'rect', None)
+        if position == None:
+            center = (0,0)
+        else:
+            center = position.center
+        
+        self.image = pygame.Surface(rect_size, pygame.SRCALPHA)
+        self.rect = self.image.get_rect(center = center)
+        self.text_rect = self.text_surf.get_rect(center = self.rect.center)
+
+    def set_normal_color(self, colour):
+        self.normal_color = colour
+
+    def set_position(self, position):
+        self.rect.center = position
+        self.text_rect = self.text_surf.get_rect(center = self.rect.center)
 
     def draw(self):
-        pygame.draw.rect(screen,'blue', self.rect, 0)
+        mouse_pos = pygame.mouse.get_pos()
+        if self.rect.collidepoint(mouse_pos):
+            colour = self.hover_color
+        else:
+            colour = self.normal_color
+        pygame.draw.rect(screen, colour, self.rect)
+        pygame.draw.rect(screen, self.border_color, self.rect, 3)
         screen.blit(self.text_surf, self.text_rect)
 
     def is_clicked(self):
@@ -326,18 +390,76 @@ class button(pygame.sprite.Sprite):
         return False
     
     def hover(self):
-        mouse_pos = pygame.mouse.get_pos()
-        if self.rect.collidepoint(mouse_pos):
-            pygame.draw.rect(screen,'red', self.rect, 0)
-            screen.blit(self.text_surf, self.text_rect)
-        else:
-            pygame.draw.rect(screen,'blue', self.rect, 0)
-            screen.blit(self.text_surf, self.text_rect)
-    def update(self):
-        self.hover()
         self.draw()
 
-        
+    def update(self):
+        self.draw()
+
+def load_shop():
+    screen.fill('black')
+
+    shop_surf = main_1_font.render('SHOP', False, 'yellow')
+    shop_rect = shop_surf.get_rect(center=(width // 2, 55))
+    screen.blit(shop_surf, shop_rect)
+
+    player_gold_surf = main_1_font.render((f'gold: {player.gold}'),False,('yellow'))
+    player_gold_rect = player_gold_surf.get_rect(center=(width // 2, 105))
+    screen.blit(player_gold_surf, player_gold_rect)
+
+    description_font = pygame.font.Font('font/Pixeltype.ttf', 30)
+    health_upgrade_cost = 50
+    weapon_upgrade_cost = 100
+    armor_upgrade_cost = 75
+
+    upgrades = [
+        (
+            'Health Upgrade',
+            f'+25 maximum health\nCurrent: {player.health_total}\nCost: {health_upgrade_cost} gold',
+            health_upgrade_cost,
+            'health'
+        ),
+        (
+            'Weapon Upgrade',
+            f'+25 attack damage\nCurrent: {player.attack_damage}\nCost: {weapon_upgrade_cost} gold',
+            weapon_upgrade_cost,
+            'weapon'
+        ),
+        (
+            'Armor Upgrade',
+            f'-2 damage taken\nCurrent reduction: {player.damage_reduction}\nCost: {armor_upgrade_cost} gold',
+            armor_upgrade_cost,
+            'armor'
+        )
+    ]
+
+    global health_buy_button, weapon_buy_button, armor_buy_button, shop_back_button
+    buy_buttons = [health_buy_button, weapon_buy_button, armor_buy_button]
+
+    for index, (title, description, cost, upgrade_name) in enumerate(upgrades):
+        card_rect = pygame.Rect(70 + index * 410, 180, 350, 380)
+        pygame.draw.rect(screen, 'navy', card_rect)
+        pygame.draw.rect(screen, 'yellow', card_rect, 3)
+
+        title_surf = main_1_font.render(title, False, 'yellow')
+        title_rect = title_surf.get_rect(center=(card_rect.centerx, card_rect.top + 45))
+        screen.blit(title_surf, title_rect)
+
+        description_y = card_rect.top + 105
+        for line in description.split('\n'):
+            line_surf = description_font.render(line, False, 'white')
+            line_rect = line_surf.get_rect(center=(card_rect.centerx, description_y))
+            screen.blit(line_surf, line_rect)
+            description_y += 38
+
+        buy_position = (card_rect.centerx, card_rect.bottom - 70)
+        buy_button = buy_buttons[index]
+        buy_button.set_position(buy_position)
+        buy_button.set_normal_color('green' if player.gold >= cost else 'grey')
+        buy_button.update()
+
+    shop_back_button.set_position((width // 2, 650))
+    shop_back_button.update()
+
 def load_level():
     map_group.empty()
     map_group.add(Map())
@@ -347,7 +469,7 @@ def load_level():
     enemy_type = enemy_types[randint(0, len(enemy_types) - 1)]
     enemy_group.add(Enemy(enemy_spawn, enemy_type))
 
-    player.pos = pygame.math.Vector2(width // 2, height // 2)
+    player.pos = pygame.math.Vector2(width // 4, height // 2)
 
 def get_question(dict):
     global ans_lst, answer, question, answer_id
@@ -405,7 +527,7 @@ def setup_combat(x):
 
 def answer_check(ans):
     if answer == ans:
-        current_enemy.health -= 100
+        current_enemy.health -= player.attack_damage
         current_enemy.attack_now_time = 0
         return True
     else:
@@ -455,6 +577,11 @@ background = pygame.image.load('graphics/background/background.png').convert_alp
 original_combat_bachground = pygame.image.load('graphics/background/combat_background.png').convert_alpha()
 combat_bachground = pygame.transform.scale(original_combat_bachground,(width, height))
 
+exit_img = pygame.image.load('graphics/background/exit.png').convert_alpha()
+exit_img = pygame.transform.scale(exit_img,(300,300))
+exit_rect = exit_img.get_rect(center = (width, height / 2))
+
+
 map_group = pygame.sprite.Group()
 
 
@@ -462,6 +589,14 @@ map_group = pygame.sprite.Group()
 button_group = pygame.sprite.Group()
 main_menu_button = button((width // 2, height // 2), 'press to start')
 back_to_menu_button = button((width // 2, height // 2 + 100), 'back to menu')
+health_buy_button = button((0, 0), 'BUY 50 GOLD', size=(220, 55), normal_color='green', text_color='white')
+weapon_buy_button = button((0, 0), 'BUY 100 GOLD', size=(220, 55), normal_color='green', text_color='white')
+armor_buy_button = button((0, 0), 'BUY 75 GOLD', size=(220, 55), normal_color='green', text_color='white')
+shop_back_button = button((width // 2, 650), 'RETURN', size=(220, 55), normal_color='blue', text_color='yellow')
+
+#shop
+buy_timer = 0
+shop_timer = 0
 
 
 #questions
@@ -479,7 +614,7 @@ enemy_hit_detection = 0
 hit_detection = True
 
 #enemy
-enemy_spawns = [(400,400),(0,0),(800,400),(400,800),(0,800),(800,0)]
+enemy_spawns = [(400,400),(0,0),(700,400),(400,700),(0,700),(700,0)]
 enemy_types = ['snail']
 enemy_group = pygame.sprite.Group()
 current_enemy = None
@@ -496,6 +631,8 @@ while True:
         if event.type == pygame.QUIT:
             pygame.quit()
             exit()
+
+
 
         if game_state == 'combat':
             if event.type == pygame.MOUSEBUTTONDOWN:
@@ -531,7 +668,7 @@ while True:
             map_group.empty()
             map = Map()
             map_group.add(map)
-            game_level = 1
+            game_level = 0
 
             all_sprites_group.empty()
             player = Player()
@@ -540,7 +677,6 @@ while True:
             health_rect = health_surf.get_rect(center = (100,100))
             
             enemy_group.empty()
-            Enemy((400,400),'snail')
 
             game_state = 'game'
 
@@ -548,11 +684,16 @@ while True:
     if game_state == 'game':
 
         screen.blit(background,(-width // 2,- height // 2))
-        #load level
+
+        
         if not enemy_group:
-            load_level()
-            game_level += 1
-            game_level_time = 0
+            #after completed level
+            screen.blit(exit_img,exit_rect)
+            if exit_rect.collidepoint(player.pos) and player.pos.x >=1279:
+                
+                load_level()
+                game_level += 1
+                game_level_time = 0
 
         if game_level_time < 60:
             game_level_time += 1
@@ -573,7 +714,12 @@ while True:
         #ui
         health_surf = main_1_font.render((f'health: {player.health}'),False,('yellow'))
         screen.blit(health_surf,health_rect)
-        #screen.blit(player.mask_img, player.rect)
+
+        shop_timer += 1
+        for i in map_group:
+            if player.collision_rect.colliderect(i.rect) and game_level % 5 == 0:
+                    if shop_timer >= 120:
+                        game_state = 'shop'
 
         for e in enemy_group:
             #player attack
@@ -585,7 +731,7 @@ while True:
             #enemy attack
             if player.collision_rect.colliderect(e.rect) and int(enemy_hit_detection) >= 1:
                 enemy_hit_detection = 0
-                player.health -= e.damage
+                player.health -= max(1, e.damage - player.damage_reduction)
         
         if player.attack_cooldown == 0 :
             hit_detection = True
@@ -595,11 +741,39 @@ while True:
             current_enemy = None
         
         enemy_hit_detection += 0.1
-        screen.blit(player.mask_img, player.collision_rect)
-        pygame.draw.rect(screen, 'yellow', player.rect, 2)
-        pygame.draw.rect(screen, 'green', player.collision_rect, 2)
+        #screen.blit(player.mask_img, player.collision_rect)
+        #pygame.draw.rect(screen, 'yellow', player.rect, 2)
+        #pygame.draw.rect(screen, 'green', player.collision_rect, 2)
 
-        
+
+    if game_state == 'shop':
+        load_shop()
+        buy_timer += 1
+        if buy_timer >= 30:
+            if health_buy_button.is_clicked():
+                buy_timer = 0
+                if player.gold >= 50:
+                    player.gold -= 50
+                    player.health_total += 25
+                    player.health += 25
+            elif weapon_buy_button.is_clicked():
+                buy_timer = 0
+                if player.gold >= 100:
+                    player.gold -= 100
+                    player.attack_damage += 25
+                    player.weapon_level += 1
+            elif armor_buy_button.is_clicked():
+                buy_timer = 0
+                if player.gold >= 75:
+                    player.gold -= 75
+                    player.damage_reduction += 2
+                    player.armor_level += 1
+            elif shop_back_button.is_clicked():
+                buy_timer = 0
+                shop_timer = 0
+                game_state = 'game'
+
+
     if game_state =='combat':
         #setup
         if question_given == False:
@@ -619,7 +793,7 @@ while True:
         else:
             current_enemy.attack_now_time += 1
             if current_enemy.attack_now_time >= current_enemy.attack_time:
-                player.health -= current_enemy.damage
+                player.health -= max(1, current_enemy.damage - player.damage_reduction)
                 current_enemy.attack_now_time = 0
         if player.health <= 0:
             game_state = 'death_screen'
@@ -645,8 +819,6 @@ while True:
             enemy_group.empty()
             map_group.empty()
 
-
-        
 
         
         
